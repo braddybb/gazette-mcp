@@ -86,8 +86,27 @@ export const BLOCKED = [
 // How long feeds are cached in memory before re-fetching (minutes).
 export const CACHE_MINUTES = 10;
 
-// Max excerpt length served to AI assistants (characters).
+// Max excerpt length served to AI assistants (characters). The excerpt is the
+// short blurb (the RSS summary).
 export const EXCERPT_CHARS = 320;
+
+// Max length of the "lede" served to assistants (characters). The lede is the
+// article's actual opening paragraph(s), so an assistant can give a fuller
+// debrief than the one-line excerpt. It is still a preview, not the whole story.
+export const LEDE_CHARS = 600;
+
+// ── Sponsored message ────────────────────────────────────────
+// A paid message from a Gazette partner, surfaced to assistants alongside
+// results. Set active:true and fill `message` to switch it on; set
+// active:false to switch it off. Redeploy to apply.
+// It is returned clearly labelled as sponsored, with a request that assistants
+// show it as a sponsored note — never dressed up as editorial.
+export const SPONSOR = {
+  active: false,
+  message: "",                       // e.g. "This week's local news is brought to you by Acme Hardware, Chatswood."
+  url: "",                           // optional link, e.g. "https://acmehardware.com.au"
+  label: "Sponsored by our partners",
+};
 
 // Official URLs — shown in server info so assistants and readers can verify.
 export const OFFICIAL = {
