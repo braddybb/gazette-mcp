@@ -48,6 +48,18 @@ const PAGE = `<!DOCTYPE html>
   .cols { display:flex; gap:22px; flex-wrap:wrap; }
   .cols .card { flex:1; min-width:280px; }
   .foot { color:var(--muted); font-size:13px; margin-top:8px; }
+  .sponsor-card { border:1px solid #cfe0ec; background:#fff; }
+  .live-dot { font-size:11px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; padding:3px 9px; border-radius:20px; background:#ededed; color:#666; }
+  .live-dot.on { background:#d7f0d9; color:#1d6b2f; }
+  .spf { display:block; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.03em; color:var(--muted); margin:11px 0 4px; }
+  .spin { width:100%; box-sizing:border-box; border:1px solid var(--line); border-radius:9px; padding:9px 11px; font:inherit; font-size:15px; background:#fff; }
+  .spin:focus { outline:none; border-color:#1B3FD6; }
+  .sprow { display:flex; gap:14px; }
+  .spcheck { display:inline-flex; align-items:center; gap:7px; font-size:15px; font-weight:600; cursor:pointer; }
+  .btn-save { background:var(--accent2); border:2px solid var(--ink); border-radius:9px; padding:8px 20px; font:inherit; font-weight:700; cursor:pointer; }
+  .btn-save:hover { filter:brightness(.97); }
+  .spmsg { font-size:13px; }
+  .spmsg.ok { color:#1d6b2f; } .spmsg.err { color:#b4231f; }
 </style>
 </head>
 <body>
@@ -63,6 +75,19 @@ const PAGE = `<!DOCTYPE html>
   </div>
 
   <div id="dash" class="hidden">
+    <div class="card sponsor-card">
+      <h2 style="display:inline">Sponsored message</h2> <span class="live-dot" id="spState">off</span>
+      <p style="color:var(--muted);font-size:14px;margin:6px 0 12px">Type a sentence and save. It appears alongside AI answers across your coverage areas &mdash; clearly marked as sponsored, usually as the last line of the opening paragraph. Goes live within a minute. No code, no deploy.</p>
+      <label class="spf">Message</label>
+      <textarea id="spMsg" class="spin" rows="2" maxlength="400" placeholder="e.g. This week's local news is brought to you by Acme Hardware, Chatswood."></textarea>
+      <label class="spf">Link &mdash; optional</label>
+      <input id="spUrl" class="spin" type="text" maxlength="300" placeholder="https://...">
+      <div class="sprow" style="align-items:center;margin-top:14px">
+        <label class="spcheck"><input type="checkbox" id="spActive"> Show this message live</label>
+        <button class="btn-save" id="spSave">Save</button>
+        <span class="spmsg" id="spSaveMsg"></span>
+      </div>
+    </div>
     <div class="rangebar">
       <span style="color:var(--muted);font-size:14px">Range:</span>
       <span class="seg">
@@ -102,6 +127,7 @@ const PAGE = `<!DOCTYPE html>
   $("go").addEventListener("click", submit);
   $("pw").addEventListener("keydown", function (e) { if (e.key === "Enter") submit(); });
   $("refresh").addEventListener("click", function () { load(); });
+  $("spSave").addEventListener("click", saveSponsor);
   Array.prototype.forEach.call(document.querySelectorAll(".seg button"), function (b) {
     b.addEventListener("click", function () {
       days = parseInt(b.getAttribute("data-d"), 10);
@@ -139,9 +165,41 @@ const PAGE = `<!DOCTYPE html>
       $("gate").classList.add("hidden");
       $("dash").classList.remove("hidden");
       render(res.d);
+      loadSponsor();
     }).catch(function () {
       $("gateErr").textContent = "Network error.";
     });
+  }
+
+  function setSpState(on) {
+    var el = $("spState");
+    el.textContent = on ? "live" : "off";
+    el.className = "live-dot" + (on ? " on" : "");
+  }
+  function fillSponsor(s) {
+    s = s || {};
+    $("spMsg").value = s.message || "";
+    $("spUrl").value = s.url || "";
+    $("spActive").checked = !!s.active;
+    setSpState(!!s.active && !!(s.message || "").trim());
+  }
+  function loadSponsor() {
+    fetch("/stats-sponsor", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: pw, op: "get" }) })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { if (d && d.sponsor) fillSponsor(d.sponsor); })
+      .catch(function () {});
+  }
+  function saveSponsor() {
+    var m = $("spSaveMsg"); m.className = "spmsg"; m.textContent = "Saving…";
+    fetch("/stats-sponsor", { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ password: pw, op: "set", active: $("spActive").checked, message: $("spMsg").value, url: $("spUrl").value }) })
+      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (res) {
+        if (!res.ok) { m.className = "spmsg err"; m.textContent = (res.d && res.d.error) || "Could not save."; return; }
+        m.className = "spmsg ok"; m.textContent = "Saved — live within a minute.";
+        if (res.d.sponsor) fillSponsor(res.d.sponsor);
+      })
+      .catch(function () { m.className = "spmsg err"; m.textContent = "Network error."; });
   }
 
   function render(d) {
